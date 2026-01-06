@@ -1,8 +1,9 @@
-// lib/features/auth/login_screen.dart
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../services/auth_service.dart';
-import '../dashboard/admin_dashboard.dart'; 
+import '../dashboard/admin_dashboard.dart';
+import '../dashboard/teacher_dashboard.dart';
+import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -12,116 +13,140 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _usernameController = TextEditingController(); 
-  final _passController = TextEditingController();
-  
-  void _handleLogin() async {
+  final _usernameCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
+  bool _isLoading = false;
+
+  Future<void> _handleLogin() async {
+    if (_usernameCtrl.text.isEmpty || _passwordCtrl.text.isEmpty) return;
+
+    setState(() => _isLoading = true);
     final authService = Provider.of<AuthService>(context, listen: false);
-    
+
+    // DEBUG PRINT 1: Starting Login
+    print("Attempting login for: ${_usernameCtrl.text}");
+
     final error = await authService.signInWithUsername(
-      _usernameController.text.trim(), 
-      _passController.text.trim()
+      _usernameCtrl.text.trim(),
+      _passwordCtrl.text.trim(),
     );
 
     if (error != null) {
-      if(!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
-    } else {
-      if (_passController.text == '123456789') {
-        _promptPasswordChange();
+      print("Auth Error: $error"); // DEBUG PRINT
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text("Auth Error: $error"),
+          backgroundColor: Colors.red,
+        ));
+      }
+      return;
+    }
+
+    // DEBUG PRINT 2: Auth Successful, fetching schools
+    print("Auth success. Fetching school memberships...");
+    final memberships = await authService.getUserSchools();
+    print("Memberships found: ${memberships.length}"); // DEBUG PRINT
+
+    if (mounted) {
+      setState(() => _isLoading = false);
+
+      if (memberships.isEmpty) {
+        // This is the specific error likely causing your issue
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Login OK, but no School linked. Data may be missing."),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        return;
+      }
+
+      final primaryLink = memberships.first;
+      print("Redirecting as role: ${primaryLink.role}"); // DEBUG PRINT
+
+      if (primaryLink.role == 'admin') {
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => 
+          AdminDashboard(
+            schoolName: primaryLink.schoolName, 
+            schoolId: primaryLink.schoolId
+          )
+        ));
+      } else if (primaryLink.role == 'teacher') {
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => 
+          const TeacherDashboard()
+        ));
       } else {
-        print("Login Success - Go to Dashboard");
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Unknown role: ${primaryLink.role}")),
+        );
       }
     }
   }
 
-  void _promptPasswordChange() {
-    showDialog(
-      context: context, 
-      barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        title: const Text("First Time Login"),
-        content: const Text("For security, please update your username and password."),
-        actions: [
-          TextButton(
-            onPressed: () {
-               Navigator.pop(context);
-            }, 
-            child: const Text("Update Now")
-          )
-        ],
-      )
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final isLoading = Provider.of<AuthService>(context).isLoading;
-
     return Scaffold(
+      backgroundColor: Colors.grey[100],
       body: Center(
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 400),
-          padding: const EdgeInsets.all(24),
+          width: 400,
+          padding: const EdgeInsets.all(30),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: [BoxShadow(blurRadius: 10, color: Colors.black.withOpacity(0.1))],
+          ),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.school, size: 80, color: Colors.blue),
+              const Icon(Icons.school, size: 60, color: Colors.blue),
               const SizedBox(height: 20),
-              const Text("Teacher Portal", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 40),
+              const Text("EduTrack Login", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 30),
               
               TextField(
-                controller: _usernameController,
+                controller: _usernameCtrl,
                 decoration: const InputDecoration(
-                  labelText: "Username", 
-                  hintText: "e.g. John-Doe-Gayaza",
+                  labelText: "Username / Email",
                   border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.person)
+                  prefixIcon: Icon(Icons.person),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
               
               TextField(
-                controller: _passController,
+                controller: _passwordCtrl,
                 obscureText: true,
                 decoration: const InputDecoration(
-                  labelText: "Password", 
+                  labelText: "Password",
                   border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.lock)
+                  prefixIcon: Icon(Icons.lock),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 30),
               
               SizedBox(
                 width: double.infinity,
                 height: 50,
-                child: ElevatedButton(
-                  onPressed: isLoading ? null : _handleLogin,
-                  child: isLoading 
-                    ? const CircularProgressIndicator(color: Colors.white) 
-                    : const Text("Login"),
-                ),
+                child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : ElevatedButton(
+                      onPressed: _handleLogin,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.blue[900],
+                        foregroundColor: Colors.white,
+                      ),
+                      child: const Text("Sign In"),
+                    ),
               ),
-
               const SizedBox(height: 20),
-              const Divider(),
-              
-              // --- FIXED DEV BUTTON (Now uses a valid UUID) ---
-              TextButton.icon(
-                icon: const Icon(Icons.admin_panel_settings),
-                label: const Text("DEV ONLY: Open Admin Dashboard"),
-                style: TextButton.styleFrom(foregroundColor: Colors.red),
+              TextButton(
                 onPressed: () {
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => 
-                    const AdminDashboard(
-                      schoolName: "Gayaza High (Dev)", 
-                      // This UUID matches the one we just created in SQL
-                      schoolId: "d0c2c2e6-7e39-4c17-88cc-662637171542" 
-                    )
-                  ));
-                }, 
-              )
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen()));
+                },
+                child: const Text("Need an account? Register New School"),
+              ),
             ],
           ),
         ),

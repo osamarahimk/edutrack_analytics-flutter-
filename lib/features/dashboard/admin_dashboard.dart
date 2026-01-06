@@ -4,8 +4,8 @@ import 'package:provider/provider.dart';
 import '../../services/auth_service.dart';
 import 'screens/teacher_management_screen.dart';
 import 'screens/academic_structure_screen.dart';
-import 'screens/subject_management_screen.dart'; // <--- Ensure this import is here
-// import 'screens/student_management_screen.dart'; // Uncomment when you create the student screen
+import 'screens/subject_management_screen.dart';
+import 'screens/student_management_screen.dart'; // <--- 1. NEW IMPORT ADDED
 
 class AdminDashboard extends StatefulWidget {
   final String schoolName;
@@ -29,8 +29,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
     final List<Widget> pages = [
       TeacherManagementScreen(schoolId: widget.schoolId),
       AcademicStructureScreen(schoolId: widget.schoolId),
-      SubjectManagementScreen(schoolId: widget.schoolId), // <--- This class name should now be found
-      const Center(child: Text("Students (Coming Soon)")), // Placeholder until next step
+      SubjectManagementScreen(schoolId: widget.schoolId),
+      StudentManagementScreen(schoolId: widget.schoolId), // <--- 2. UPDATED TO SHOW SCREEN
       const Center(child: Text("Analytics (Coming Soon)")),
     ];
 
